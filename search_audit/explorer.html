@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stop and search | Evidence explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#162e31;font:15px/1.5 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10383a;color:#fff;padding:32px 0 28px;border-top:5px solid #5ed7b3}
+main,header>div,footer{width:min(1150px,92%);margin:auto}
+h1,h2,p{margin:0}h1{font-size:clamp(31px,5vw,48px);letter-spacing:-.04em;font-weight:650;line-height:1.15;margin:10px 0}
+header p{color:#cae0df}header small,.label{font-size:12px;letter-spacing:.11em;text-transform:uppercase;font-weight:700}
+header small{color:#85e2ca}h2{font-size:21px;letter-spacing:-.025em}strong{font-weight:650}
+main{padding:22px 0}nav,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+nav{border-bottom:1px solid #c7d4cf;margin:6px 0 22px;gap:20px}nav button{border:0;border-radius:0;padding:11px 0;background:transparent;color:#536466;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{border-color:#067663;color:#075f52}button,select{font:inherit;font-weight:600;color:#194b48;border:1px solid #b9cec8;border-radius:7px;padding:8px 11px;background:white;max-width:100%;cursor:pointer}
+button:hover,select:hover{background:#e5f6f1}label{font-weight:600;font-size:13px;display:grid;gap:5px}
+button:focus-visible,select:focus-visible{outline:3px solid #c77712}
+.controls{align-items:end;gap:16px}.controls button{margin-left:auto}
+.panel,.metrics{background:white;border:1px solid #d7e1dc;border-radius:12px;padding:22px;margin:18px 0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.metrics b{display:block;font-size:clamp(21px,3vw,30px);letter-spacing:-.035em}
+.metrics span,small,.muted,footer{color:#52696b;font-size:13px}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.suppressed,.warning{padding:12px;background:#fff2db;color:#7a4807;border-radius:6px;margin:12px 0}
+#chart{margin-top:12px}#chart svg{width:100%;display:block;overflow:visible}
+svg text{font-family:inherit;fill:#52696b;font-size:12px}
+.legend{gap:16px;font-size:13px;margin-top:12px}.pill{color:#075e53;background:#d6f4ea;padding:3px 8px;border-radius:10px;font-size:12px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+td,th{text-align:right;white-space:nowrap;padding:10px;border-bottom:1px solid #e6eeeb}
+td:first-child,th:first-child{text-align:left}th{font-weight:600;color:#52696b;font-size:13px}
+.selected{background:#e5f7ef;font-weight:650}.group{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+a{color:#056656}footer{padding:0 0 40px}.heat{display:grid;gap:3px;margin-top:16px}
+.heat button{border:0;padding:0;min-width:0;height:23px;border-radius:3px;background:#e3e8e7}
+.heat .name{text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent}
+.heat .axis{font-size:11px;color:#486668;white-space:nowrap}.heatbox{overflow-x:auto}
+.heat button:hover{outline:2px solid #222}
+.mapgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:center;gap:28px}
+#areas svg{display:block;width:100%;max-height:485px}#areas path[data-force]{cursor:pointer}
+#areas path[data-force]:hover{stroke:#0e302b;stroke-width:2.5}
+#mapvalue{background:#edf7f4;padding:16px;margin:16px 0;border-radius:8px;min-height:108px}
+@media(max-width:650px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.panel{padding:14px}nav{gap:12px;font-size:13px}.controls button{margin-left:0}.controls label{flex:1 1 140px}.legend{gap:8px}main{padding-top:10px}}
+</style>
+</head>
+<body>
+<header><div><small>England and Wales &nbsp; / &nbsp; Public records</small>
+<h1>Stop and search</h1>
+<p id="scope"></p></div></header>
+<main>
+<nav aria-label="Analysis"><button data-page="explore" aria-pressed="true">Force trends</button><button data-page="coverage" aria-pressed="false">Data quality</button><button data-page="models" aria-pressed="false">Model results</button><button data-page="forecast" aria-pressed="false">Forecasts</button></nav>
+<section id="explore">
+<div class="row controls">
+<label>Police force<select id="force"></select></label>
+<label>Reporting month<select id="period"></select></label>
+<button id="download">Export force CSV ↓</button></div>
+<div id="summary" aria-live="polite"></div>
+<div class="panel">
+<div class="group"><h2>Share with a recorded action</h2><small>Among searches with known outcomes</small></div>
+<div class="row legend"><span><i class="key" style="background:#087c6b"></i>Observed</span><span><i class="key" style="background:#b7e3d7"></i>95% Wilson interval</span><span><i class="key" style="background:#6451b6"></i>Retrospective estimate</span><span><i class="key" style="background:#b3690e"></i>Forecast</span></div>
+<div id="chart"></div><p class="muted">Select a point to inspect a month. Gaps mark absent files or fewer than 100 known outcomes. The interval describes sampling variability. It cannot correct for missing records or repeated rows.</p>
+</div>
+<div id="detail"></div>
+<div class="panel mapgrid"><div id="areas"></div><div>
+<h2>Reporting coverage</h2><p class="muted">Missing outcomes as a share of searches for the selected month. Select a force on the map or use the force menu.</p>
+<div id="mapvalue" aria-live="polite"></div><div class="row legend" id="mapkey"></div>
+<p class="muted">Simplified <a href="https://data.police.uk/data/boundaries/">police.uk boundaries</a>. British Transport Police is listed in the menu only. An absent file does not mean zero searches.</p></div></div>
+</section>
+<section id="coverage" hidden><div class="panel">
+<h2>Missing outcomes by force and month</h2>
+<p class="muted">Select a cell to inspect it. The share of blank outcomes is calculated over all rows in that monthly file.</p>
+<div id="scale" class="row legend"></div>
+<div class="heatbox"><div id="matrix" class="heat"></div></div>
+</div></section>
+<section id="models" hidden></section>
+<section id="forecast" hidden></section>
+</main>
+<footer><strong>Research use only.</strong> A recorded action includes any known disposal other than no further action. These records cover searches already conducted. They do not establish guilt or grounds for a search. Comparisons depend on reporting coverage.<br>
+Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Source reference · <a href="https://data.police.uk/about/">data.police.uk</a>.</footer>
+<script id="results" type="application/json">__AUDIT_DATA__</script>
+<script>
+const $=id=>document.getElementById(id), d=JSON.parse($('results').textContent), ext=d.extension
+const rows=d.monthly, times=[...new Set(rows.map(r=>r.month))].sort(), forces=[...new Set(rows.map(r=>r.force))].sort()
+const lookup=new Map(rows.map(r=>[r.force+r.month,r]))
+const title=k=>k==='btp'?'British Transport Police':k.replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase()).replace(' And ',' and ')
+const names={latest:'Latest available month',seasonal:'Same month last year',trailing:'Six-month pooled rate',blend:'Weighted combination'}
+const model=k=>({constant:'Constant rate',force_object:'Force × object',context:'Context',calendar:'Calendar',recent:'Delayed history',logistic:'Logistic regression',catboost:'CatBoost',blend:'Three-model blend',no_force:'Without force',leak_check:'Outcome link (diagnostic)'})[k.replace('_platt','')]+(k.endsWith('_platt')?' · calibrated':'')
+const count=v=>v==null?'—':v.toLocaleString('en-GB'), pct=v=>v==null?'—':(100*v).toFixed(1)+'%', dec=v=>v==null?'—':v.toFixed(4)
+const pp=v=>(v>0?'+':'')+(100*v).toFixed(2)+' pp'
+const card=(label,v)=>'<div><span>'+label+'</span><b>'+v+'</b></div>'
+const table=(heads,list)=>'<div class="tablewrap"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+list.map(([sel,...r])=>'<tr'+(sel?' class="selected"':'')+'>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const panel=(head,body)=>'<div class="panel"><h2>'+head+'</h2>'+body+'</div>'
+const note=s=>'<p class="muted">'+s+'</p>'
+$('scope').textContent=d.first+' – '+d.last+'   ·   '+count(d.records)+' records   ·   '+d.forces+' forces   ·   '+count(d.files)+' monthly files'
+for(const f of forces)$('force').add(new Option(title(f),f))
+for(const t of [...times].reverse())$('period').add(new Option(t,t))
+$('force').value=rows.filter(r=>r.month===times.at(-1)&&r.n&&!r.flags.length).sort((a,b)=>b.n-a.n)[0]?.force||forces[0]
+function changePage(page){
+ for(const tab of document.querySelectorAll('nav button')){
+  const active=tab.dataset.page===page
+  tab.setAttribute('aria-pressed',active)
+  $(tab.dataset.page).hidden=!active
+ }
+ if(page==='explore')draw()
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>changePage(b.dataset.page))
+function select(f,t){$('force').value=f;$('period').value=t;changePage('explore')}
+function draw(){
+ const f=$('force').value,t=$('period').value,series=times.map(m=>lookup.get(f+m)),r=lookup.get(f+t)
+ const current=times.indexOf(t)
+ drawMap(f,t)
+ const flags=r?r.flags:['No file for this force and month']
+ const warn=flags.length?'<div class="warning">'+flags.join(' · ')+'</div>':''
+ $('summary').innerHTML='<div class="metrics">'+card('Recorded searches',count(r?.rows))+card('Missing outcome',pct(r?.rows?r.missing/r.rows:null))+card('Observed action rate',pct(r?.observed))+card('Model minus observed',r?.estimate==null?'—':pp(r.estimate-r.observed))+'</div>'+warn
+ $('detail').innerHTML=panel(title(f)+' · '+t,table(['Known outcomes','95% rate interval','Exact repeats','Model estimate','Forecast'],[[false,count(r?.n),r?.interval?r.interval.map(pct).join(' – '):'—',count(r?.repeats),pct(r?.estimate),pct(r?.forecast?.[d.aggregate.selected])]])+note('Estimates cover the new evaluation months. Forecasts use only previous releases. Dashes indicate unavailable or suppressed values.'))
+ const w=Math.max(250,$('chart').clientWidth), h=245
+ const maximum=Math.min(1,Math.max(.4,Math.ceil(10*Math.max(...series.map(s=>Math.max(s?.interval?.[1]||0,s?.estimate||0,s?.forecast?.[d.aggregate.selected]||0))))/10))
+ const x=i=>40+i*(w-56)/(times.length-1), y=v=>h-30-v/maximum*(h-50)
+ let svg='<svg xmlns="http://www.w3.org/2000/svg" height="'+h+'" aria-label="Monthly outcome rates" role="img">'
+ for(let i=0;i<=4;i++){
+  const v=i*maximum/4
+  svg+='<path stroke="#e0e8e6" d="M40 '+y(v)+'H'+(w-16)+'"/><text x="34" y="'+(y(v)+4)+'" text-anchor="end">'+Math.round(v*100)+'%</text>'
+ }
+ svg+='<path stroke="#657e81" stroke-dasharray="4 4" d="M'+x(current)+' 12V'+(h-28)+'"/>'
+ times.forEach((m,i)=>{
+  const a=series[i]
+  if(i%Math.max(6,Math.ceil(times.length*68/(w-56)))===0&&x(i)<w-30)svg+='<text text-anchor="middle" x="'+x(i)+'" y="239">'+m+'</text>'
+  if(a?.n)svg+='<path stroke="#b7e3d7" stroke-width="4" d="M'+x(i)+' '+y(a.interval[0])+'V'+y(a.interval[1])+'"/>'
+ })
+ for(const [color,read] of [['#b3690e',v=>v?.forecast?.[d.aggregate.selected]],['#6451b6',v=>v?.estimate],['#087c6b',v=>v?.observed]]){
+  series.forEach((a,i)=>{
+   const v=read(a), prev=read(series[i-1])
+   if(v==null)return
+   if(prev!=null)svg+='<path stroke="'+color+'" stroke-width="2" d="M'+x(i-1)+' '+y(prev)+'L'+x(i)+' '+y(v)+'"/>'
+   svg+='<circle fill="'+color+'" cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===current?5:2.5)+'"/>'
+  })
+ }
+ times.forEach((m,i)=>{const dx=x(1)-x(0);svg+='<rect data-i="'+i+'" x="'+(x(i)-dx/2)+'" width="'+dx+'" height="225" fill="transparent" style="cursor:pointer"><title>'+m+' · '+pct(series[i]?.observed)+'</title></rect>'})
+ $('chart').innerHTML=svg+'</svg>'
+ $('chart').querySelectorAll('rect').forEach(rect=>rect.onclick=()=>select(f,times[+rect.dataset.i]))
+}
+$('force').onchange=draw;$('period').onchange=draw
+window.addEventListener('resize',()=>{if(!$('explore').hidden)draw()})
+$('download').onclick=()=>{
+ const list=rows.filter(r=>r.force===$('force').value).map(r=>[r.force,r.month,r.rows,r.missing,r.repeats,r.n,r.observed,r.interval?.[0],r.interval?.[1],r.estimate,r.forecast?.[d.aggregate.selected],r.flags.join(' | ')].join(','))
+ list.unshift('force,month,rows,missing,repeats,known,observed,lower,upper,estimate,forecast,flags')
+ const url=URL.createObjectURL(new Blob([list.join('\r\n')],{type:'text/csv'}))
+ const a=document.createElement('a');a.href=url;a.download=$('force').value+'-monthly.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+const colors=['#e3e8e7','#b9c7da','#86d5c7','#268679','#e6ac44','#ba512a']
+function shade(r){
+ const v=r?.rows?r.missing/r.rows:null
+ return colors[!r?0:v==null?1:v<.01?2:v<.1?3:v<.3?4:5]
+}
+function drawMap(f,t){
+ const info=k=>{
+  const row=lookup.get(k+t)
+  $('mapvalue').innerHTML='<strong>'+title(k)+' · '+t+'</strong><br>'+(!row?'No file':!row.rows?'Suppressed':pct(row.missing/row.rows)+' missing · '+count(row.rows)+' searches')+'<br>'+rows.filter(r=>r.month===t).length+' forces supplied files this month'
+ }
+ const shapes=Object.entries(d.boundaries.paths).sort(([a],[b])=>Number(a===f)-Number(b===f))
+ $('areas').innerHTML='<svg viewBox="0 0 515 630" role="img" aria-label="Missing outcomes by police force">'+shapes.map(([k,path])=>'<path '+(forces.includes(k)?'data-force="'+k+'"':'')+' d="'+path+'" fill-rule="evenodd" stroke="'+(k===f?'#143d3a':'white')+'" stroke-width="'+(k===f?2.5:1.1)+'" fill="'+shade(lookup.get(k+t))+'"><title>'+title(k)+'</title></path>').join('')+'</svg>'
+ info(f)
+ $('areas').querySelectorAll('[data-force]').forEach(el=>{
+  el.onmouseenter=()=>info(el.dataset.force)
+  el.onmouseleave=()=>info(f)
+  el.onclick=()=>select(el.dataset.force,t)
+ })
+}
+$('scale').innerHTML=['Absent','Suppressed','Under 1%','1–10%','10–30%','30% or more'].map((s,i)=>'<span><i class="key" style="background:'+colors[i]+'"></i>'+s+'</span>').join('')
+const grid=$('matrix')
+$('mapkey').innerHTML=$('scale').innerHTML
+grid.style.gridTemplateColumns='155px repeat('+times.length+',minmax(12px,1fr))'
+grid.append(document.createElement('div'))
+times.forEach((t,i)=>{let a=document.createElement('span');a.className='axis';a.textContent=i%6===0&&i<times.length-2?t:'';grid.append(a)})
+for(const f of forces){
+ const a=document.createElement('button');a.className='name';a.textContent=title(f);a.onclick=()=>select(f,$('period').value);grid.append(a)
+ for(const t of times){
+  const r=lookup.get(f+t), v=r?.rows?r.missing/r.rows:null
+  const b=document.createElement('button');b.style.background=shade(r)
+  b.title=title(f)+' · '+t+' · '+(!r?'Absent':v==null?'Suppressed':pct(v)+' missing')
+  b.setAttribute('aria-label',b.title);b.onclick=()=>select(f,t);grid.append(b)
+ }
+}
+const winner=d.development.winner
+function results(stats){return table(['Model','ROC-AUC','Average precision ↑','Brier ↓'],Object.entries(stats).sort((a,b)=>a[1].brier-b[1].brier).map(([k,v])=>[k===winner,model(k),dec(v.auc),dec(v.ap),dec(v.brier)]))}
+let body=''
+if(ext){
+ const v=ext.scores[winner],q=ext.paired_vs_context
+ body+=panel('New months · '+ext.start+' to '+ext.end,note('Selected on earlier dates · '+model(winner)+' · '+count(v.n)+' known labels')+results(ext.scores)+note('Paired Brier difference vs context · '+dec(q.month.delta)+' · 95% resampling interval by month '+q.month.interval.map(dec).join(' to ')+' and by force '+q.force.interval.map(dec).join(' to ')))
+ body+=panel('Threshold trade-off',table(['Threshold','Accuracy','Precision','Recall','F1'],[v.default,v.calibrated_cut].map(r=>[false,dec(r.threshold),pct(r.accuracy),pct(r.precision),pct(r.recall),dec(r.f1)]))+note('The second threshold maximises F1 in the calibration window. These are retrospective diagnostics only.'))
+ body+=panel('Calibration by predicted probability',table(['Band','Known','Mean estimate','Observed'],ext.reliability.map(r=>[false,Math.round(100*r.low)+'–'+Math.round(100*r.low+5)+'%',count(r.n),pct(r.estimate),pct(r.observed)])))
+ body+=panel('Group checks',note('Officer-defined ethnicity is used only to audit error. Differences do not establish causation or fairness.')+table(['Recorded group','Known','Observed','Estimate','Gap'],Object.entries(ext.ethnicity_audit).map(([k,v])=>[false,k,count(v.n),pct(v.observed),pct(v.estimate),pp(v.estimate-v.observed)])))
+}
+body+=panel('Historical validation',note('Three expanding windows · mean results · the highlighted model was selected before the new period.')+table(['Model','Average precision ↑','Brier ↓','Joint wins'],Object.entries(d.development.means).map(([k,v])=>[k===winner,model(k),dec(v.ap),dec(v.brier),v.joint_wins+' / 3'])))
+body+=panel('Leakage check',note('Historical window only. The outcome link is unavailable before the result and excluded from every candidate.')+results(d.checks))
+body+=panel('Transfer to unseen forces',note(d.transfer.excluded.map(title).join(' · '))+results(d.transfer.scores))
+$('models').innerHTML=body
+$('forecast').innerHTML=panel('Forecasting monthly action rates',note('The chosen benchmark is '+names[d.aggregate.selected].toLowerCase()+'. Each force-month has equal weight. For October, the latest available rate is July. Errors are in percentage points.')+['development','extension'].map(k=>'<h3>'+title(k)+'</h3>'+table(['Method','Months × forces','Mean absolute error','RMSE'],Object.entries(d.aggregate[k]).map(([m,v])=>[m===d.aggregate.selected,names[m],count(v.n),(100*v.mae).toFixed(2),(100*v.rmse).toFixed(2)]))).join('')+note('Compared on shared coverage with at least 100 known outcomes, a seasonal reference and at least four of six recent monthly rates. View individual forecasts in Force trends.'))
+if(d.next_month){
+ const future=d.next_month
+ $('forecast').innerHTML+=panel('Snapshot projection · '+future.month,note('Unverified estimates from history through '+future.through+'. Forces without sufficient history are omitted. These estimates have not been scored.')+table(['Force','Projected share'],Object.entries(future.forecasts).sort().map(([f,v])=>[false,title(f),pct(v)])))
+}
+draw()
+</script></body></html>

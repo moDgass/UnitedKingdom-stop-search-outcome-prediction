@@ -56,3 +56,17 @@ insert_benchmark.py
 # Local publishing helper text (keep private/local)
 linkedin_project_text.txt
 resume_project_entry.txt
+
+# Local history, private notes and event-level inputs
+legacy/
+ML_Portfolio_Upgrade_Handoff.md
+data/
+.cache/
+.pytest_cache/
+.ruff_cache/
+*.npz
+*.joblib
+*.pkl
+reports/sources.csv
+reports-original/
+.ipynb_checkpoints/
