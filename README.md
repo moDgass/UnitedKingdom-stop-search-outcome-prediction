@@ -2,7 +2,7 @@
 
 **How well can recorded search context explain later outcomes, and how accurately can we forecast monthly rates?** This project compares models on later police releases, measures the effect of target leakage and shows how reporting gaps influence the answer.
 
-[Explore the notebook](UK%20Stop%20and%20Search%20Data%2C%202023-02%20-2026-01.ipynb) · [Offline dashboard](reports/index.html) · [Rolling classification](docs/rolling.md) · [Machine-readable results](reports/metrics.json) · [Methods](docs/methods.md)
+[Live dashboard](https://modgass.github.io/UnitedKingdom-stop-search-outcome-prediction/) · [Explore the notebook](UK%20Stop%20and%20Search%20Data%2C%202023-02%20-2026-01.ipynb) · [Offline dashboard](reports/index.html) · [Rolling classification](docs/rolling.md) · [Machine-readable results](reports/metrics.json) · [Methods](docs/methods.md)
 
 Open `reports/index.html` locally in a browser for the interactive map, force trends, CSV exports, missing-data matrix, calibration results and monthly forecasts. The HTML embeds the aggregate results and simplified force boundaries. It works offline. GitHub's code view displays the HTML source.
 
