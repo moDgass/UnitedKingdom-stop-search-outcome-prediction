@@ -183,6 +183,28 @@ for(const f of forces){
 const winner=d.development.winner
 function results(stats){return table(['Model','ROC-AUC','Average precision ↑','Brier ↓'],Object.entries(stats).sort((a,b)=>a[1].brier-b[1].brier).map(([k,v])=>[k===winner,model(k),dec(v.auc),dec(v.ap),dec(v.brier)]))}
 let body=''
+if(d.rolling){
+ const r=d.rolling, m=r.chosen, q=r.paired
+ const exact=v=>(100*v).toFixed(2)+'%'
+ const row=(key,x)=>[x===m,key,exact(x.accuracy),exact(x.precision),exact(x.recall),count(x.tp),count(x.fp)]
+ const byPeriod=Object.entries(r.breakdown.month).sort().map(([month,x])=>{
+   const snapshot=Object.values(r.audit.releases).find(a=>a.window[0]<=month && a.window[1]>=month)
+   return [false,month,snapshot.release,snapshot.published,count(x.n),exact(x.accuracy),exact(x.recall),count(x.tp-x.fp)]
+ })
+ body+=panel('Rolling classification · February to October 2026',
+   note('The model and threshold were selected on five earlier months. These nine months have been evaluated before. The baseline always predicts no further action.')+
+   table(['Method','Accuracy','Precision','Recall','True positives','False positives'],[
+     [false,'Always no further action',exact(r.majority_accuracy),'—','0.00%','0','0'],
+     row('Original blend',r.historical),row('Rolling context',r.components.context),row('Development choice',m),
+     row('Hierarchical · exploratory',r.components[r.exploratory.name])])+
+   note('Development choice vs original blend · '+pp(q.month.historical.difference)+
+     ' · 95% interval by month '+q.month.historical.interval.map(pp).join(' to ')+
+     ' · by force '+q.force.historical.interval.map(pp).join(' to '))+
+   note('The hierarchical model stood out after the results were reviewed. Its accuracy needs confirmation on new months.')+
+   '<details><summary>Monthly scores and archive dates</summary>'+
+   table(['Month','Training archive','Available by','Known','Accuracy','Recall','Net correct vs baseline'],byPeriod)+
+   note('Availability is bounded by the archive modification date. These are aggregate comparisons for research only.')+'</details>')
+}
 if(ext){
  const v=ext.scores[winner],q=ext.paired_vs_context
  body+=panel('New months · '+ext.start+' to '+ext.end,note('Selected on earlier dates · '+model(winner)+' · '+count(v.n)+' known labels')+results(ext.scores)+note('Paired Brier difference vs context · '+dec(q.month.delta)+' · 95% resampling interval by month '+q.month.interval.map(dec).join(' to ')+' and by force '+q.force.interval.map(dec).join(' to ')))

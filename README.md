@@ -2,7 +2,7 @@
 
 **How well can recorded search context explain later outcomes, and how accurately can we forecast monthly rates?** This project compares models on later police releases, measures the effect of target leakage and shows how reporting gaps influence the answer.
 
-[Explore the notebook](UK%20Stop%20and%20Search%20Data%2C%202023-02%20-2026-01.ipynb) · [Offline dashboard](reports/index.html) · [Machine-readable results](reports/metrics.json) · [Methods](docs/methods.md)
+[Explore the notebook](UK%20Stop%20and%20Search%20Data%2C%202023-02%20-2026-01.ipynb) · [Offline dashboard](reports/index.html) · [Rolling classification](docs/rolling.md) · [Machine-readable results](reports/metrics.json) · [Methods](docs/methods.md)
 
 Open `reports/index.html` locally in a browser for the interactive map, force trends, CSV exports, missing-data matrix, calibration results and monthly forecasts. The HTML embeds the aggregate results and simplified force boundaries. It works offline. GitHub's code view displays the HTML source.
 
@@ -10,7 +10,25 @@ Open `reports/index.html` locally in a browser for the interactive map, force tr
 
 ## Findings
 
-**Additional accuracy study** · [External data, Bayesian optimisation and model blends](docs/optimization.md). Adding district and census information raised recall from 2.47% to 4.39% on the repeat evaluation. Accuracy moved from 69.67% to 69.63%, so this candidate stays experimental.
+### Rolling classification on historical releases
+
+**The original blend remains the accuracy benchmark.** The rolling study selected a candidate on July–November 2025, then replayed February–October 2026 on 296,209 known outcomes. Those nine months were already examined in prior work. Models could use only training archives available before each scoring month.
+
+| Model | Accuracy | Precision | Recall | ROC-AUC | Brier score ↓ |
+|---|---:|---:|---:|---:|---:|
+| Always predict no further action | 69.504% | — | 0% | 0.5000 | — |
+| Original calibrated blend | 69.676% | 57.03% | 2.30% | 0.6209 | 0.20353 |
+| Rolling context | 69.660% | 55.68% | 2.52% | 0.6209 | 0.20355 |
+| Rolling blend, selected before replay | 69.602% | 52.80% | 3.04% | 0.6304 | 0.20243 |
+| Hierarchical model, exploratory | 69.718% | 54.73% | 4.08% | 0.6228 | 0.20343 |
+
+The selected model made 221 fewer correct decisions than the original blend. It improved probability estimates and identified 665 more recorded actions, while adding 886 false positives. The highest individual accuracy came from a hierarchical model with six-month decay. It made 124 more correct decisions than the original blend. Identifying it after examining these results makes that gain exploratory. The [next-month check](docs/rolling.md#first-unused-month) retains both candidates for independent evaluation.
+
+[Methods and uncertainty](docs/rolling.md) · [Frozen selection](reports/rolling/development.json) · [All replay comparisons](reports/rolling/replay.json)
+
+### Earlier experiments
+
+The [earlier external data study](docs/optimization.md) tested district and census information, Bayesian optimisation and model blends. Its candidate raised recall from 2.47% to 4.39% on a repeat evaluation. Accuracy moved from 69.67% to 69.63%, so that candidate remains experimental.
 
 I used 1,764 monthly files from February 2023 through October 2026. Of 1,776,593 records, 72,615 had blank outcomes. That leaves **1,703,978 known outcomes**. The target distinguishes no further action from six other known disposals. This is a retrospective analysis of records for searches that already happened. It cannot determine guilt, establish whether a search was justified, or generalise to people who were never searched.
 
@@ -53,6 +71,7 @@ python -m search_audit.run
 - If both source folders are already present, skip the download. Run `python -m search_audit.run --refresh` to refit cached development folds. The original command `python uk_stop_search_accuracy_improvements.py` runs the same pipeline.
 - Use `python -m search_audit.run --original-only` for the original 36 months. Results go to `reports-original/`. Use `--raw`, `--extension` and `--out` to override directories. Extraction, validation and fitting run locally without AWS. Keep the generated event cache and sources outside version control.
 - The pipeline writes aggregate JSON, a standalone HTML report and a local CSV of source checksums. [The test suite](tests/test_audit.py) covers data contracts, chronological gaps, forbidden inputs, suppression, forecast availability and the optional legacy artifact verifier.
+- The [rolling study](docs/rolling.md#reproduce) uses separate historical archives and a frozen development choice. The [leakage tests](tests/test_rolling.py) change later labels, append new records, test unknown forces and verify the published comparisons. After rebuilding the study, `python -m search_audit.forward` checks for the first unused month without retuning.
 
 ## Sources and limits
 
