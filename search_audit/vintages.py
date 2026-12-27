@@ -16,7 +16,18 @@ from fetch_update import ARCHIVE, byte_range
 
 # Latest archived inputs, observation end and first scoring month.
 ORIGINS = {"2025-01":"2025-07", "2025-06":"2025-09", "2025-11":"2026-02"}
+# First full month after each archive was available. A release can serve
+# multiple scoring months when there was no intervening publication.
+ROLLING = {"2025-04":"2025-07", "2025-05":"2025-08", "2025-06":"2025-09",
+           "2025-07":"2025-10", "2025-08":"2025-11", "2025-11":"2026-02",
+           "2026-01":"2026-03", "2026-03":"2026-05", "2026-04":"2026-07",
+           "2026-05":"2026-08", "2026-06":"2026-09", "2026-08":"2026-10"}
 STORE = CACHE / "vintages"
+
+
+def original_path(name):
+    root = RAW if name[:7] <= "2026-01" else UPDATE
+    return root / name[:7] / name
 
 
 def verify_date(published, first):
@@ -41,7 +52,7 @@ def get_vintage(release, first):
         name = Path(info.filename).name
         if info.filename != name[:7]+"/"+name:
             raise ValueError(name)
-        original = RAW / info.filename
+        original = original_path(name)
         saved = target / name
         for choice in [original, saved]:
             if choice.exists() and valid(choice.read_bytes(),info):
@@ -78,15 +89,16 @@ def valid(raw, info):
 def read_vintage(release):
     target = STORE/release
     m = json.loads((target/"index.json").read_text())
-    verify_date(m["published"],ORIGINS[release])
-    if release!=m["release"] or ORIGINS[release]!=m["first"]:
+    first = (ORIGINS | ROLLING)[release]
+    verify_date(m["published"],first)
+    if release!=m["release"] or first!=m["first"]:
         raise ValueError("Archive mismatch")
     files = []
     for item in m["records"]:
         name = item["name"]
         if not PATTERN.fullmatch(name) or not "2023-04"<=name[:7]<=release:
             raise ValueError(name)
-        path = RAW/name[:7]/name if item["original"] else target/name
+        path = original_path(name) if item["original"] else target/name
         if hashlib.sha256(path.read_bytes()).hexdigest()!=item["digest"]:
             raise ValueError(f"Changed source {name}")
         files.append(path)
@@ -94,6 +106,9 @@ def read_vintage(release):
 
 
 if __name__=="__main__":
-    for key,start in ORIGINS.items():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rolling", action="store_true", help="Fetch the rolling study releases")
+    for key,start in (ROLLING if parser.parse_args().rolling else ORIGINS).items():
         get_vintage(key,start)
 
