@@ -60,6 +60,7 @@ a{color:#056656}footer{padding:0 0 40px}.heat{display:grid;gap:3px;margin-top:16
 <div id="chart"></div><p class="muted">Select a point to inspect a month. Gaps mark absent files or fewer than 100 known outcomes. The interval describes sampling variability. It cannot correct for missing records or repeated rows.</p>
 </div>
 <div id="detail"></div>
+<div id="peers" aria-live="polite"></div>
 <div class="panel mapgrid"><div id="areas"></div><div>
 <h2>Reporting coverage</h2><p class="muted">Missing outcomes as a share of searches for the selected month. Select a force on the map or use the force menu.</p>
 <div id="mapvalue" aria-live="polite"></div><div class="row legend" id="mapkey"></div>
@@ -112,6 +113,19 @@ function draw(){
  const warn=flags.length?'<div class="warning">'+flags.join(' · ')+'</div>':''
  $('summary').innerHTML='<div class="metrics">'+card('Recorded searches',count(r?.rows))+card('Missing outcome',pct(r?.rows?r.missing/r.rows:null))+card('Observed action rate',pct(r?.observed))+card('Model minus observed',r?.estimate==null?'—':pp(r.estimate-r.observed))+'</div>'+warn
  $('detail').innerHTML=panel(title(f)+' · '+t,table(['Known outcomes','95% rate interval','Exact repeats','Model estimate','Forecast'],[[false,count(r?.n),r?.interval?r.interval.map(pct).join(' – '):'—',count(r?.repeats),pct(r?.estimate),pct(r?.forecast?.[d.aggregate.selected])]])+note('Estimates cover the new evaluation months. Forecasts use only previous releases. Dashes indicate unavailable or suppressed values.'))
+ const peers=d.peers[f+':'+t]
+ const boundsText=range=>range.map(pct).join(' – ')
+ let content=note('A comparison needs at least 100 known outcomes here and in another force in this month.')
+ if(peers){
+  const direction=peers.bounds[0]>0?'Higher across all missing-outcome scenarios':
+   peers.bounds[1]<0?'Lower across all missing-outcome scenarios':'A tie or a change in order is possible'
+  content=table(['Reporting group','Known outcomes','Observed rate','Range including missing outcomes'],[
+   [true,title(f),count(r.n),pct(r.observed),boundsText(peers.own)],
+   [false,count(peers.peers)+' other forces',count(peers.known),pct(peers.rate),boundsText(peers.rest)]])+
+   '<p><b>'+direction+'</b> · Observed gap '+pp(peers.gap)+' · Possible gap '+peers.bounds.map(pp).join(' to ')+'</p>'+
+   note('Other forces are pooled by known searches in '+t+'. Each included force has at least 100 known outcomes. The bounds allow every missing outcome in either group to be an action or none to be. They exclude absent files and cannot adjust for differences in search context.')
+ }
+ $('peers').innerHTML=panel('Could missing outcomes change the comparison?',content)
  const w=Math.max(250,$('chart').clientWidth), h=245
  const maximum=Math.min(1,Math.max(.4,Math.ceil(10*Math.max(...series.map(s=>Math.max(s?.interval?.[1]||0,s?.estimate||0,s?.forecast?.[d.aggregate.selected]||0))))/10))
  const x=i=>40+i*(w-56)/(times.length-1), y=v=>h-30-v/maximum*(h-50)
@@ -140,9 +154,12 @@ function draw(){
 }
 $('force').onchange=draw;$('period').onchange=draw
 window.addEventListener('resize',()=>{if(!$('explore').hidden)draw()})
+function peerFields(p){
+ return p?[p.peers,p.known,p.rate,p.gap,...p.own,...p.rest,...p.bounds]:Array(10).fill('')
+}
 $('download').onclick=()=>{
- const list=rows.filter(r=>r.force===$('force').value).map(r=>[r.force,r.month,r.rows,r.missing,r.repeats,r.n,r.observed,r.interval?.[0],r.interval?.[1],r.estimate,r.forecast?.[d.aggregate.selected],r.flags.join(' | ')].join(','))
- list.unshift('force,month,rows,missing,repeats,known,observed,lower,upper,estimate,forecast,flags')
+ const list=rows.filter(r=>r.force===$('force').value).map(r=>[r.force,r.month,r.rows,r.missing,r.repeats,r.n,r.observed,r.interval?.[0],r.interval?.[1],r.estimate,r.forecast?.[d.aggregate.selected],r.flags.join(' | '),...peerFields(d.peers[r.force+':'+r.month])].join(','))
+ list.unshift('force,month,rows,missing,repeats,known,observed,lower,upper,estimate,forecast,flags,other_forces,other_known,other_rate,gap,own_min,own_max,other_min,other_max,gap_min,gap_max')
  const url=URL.createObjectURL(new Blob([list.join('\r\n')],{type:'text/csv'}))
  const a=document.createElement('a');a.href=url;a.download=$('force').value+'-monthly.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }

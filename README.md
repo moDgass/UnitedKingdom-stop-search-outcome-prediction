@@ -8,6 +8,12 @@ Open `reports/index.html` locally in a browser for the interactive map, force tr
 
 ![Force trends and selected reporting month](docs/force-trends.png)
 
+## Could missing outcomes change the comparison?
+
+Choose a force and month. The comparison below its trend pools known searches from every other force with at least 100 known outcomes in that month. The selected force never contributes to its benchmark. The gap is the selected force's rate minus the pooled rate.
+
+The lower endpoint assigns no actions to the selected force's missing outcomes and actions to every missing outcome in the comparison pool. The upper endpoint reverses those assignments. A range crossing zero means the observed order could reverse. These are sensitivity bounds, separate from the sampling interval. Absent files stay absent. The CSV exports rates and gaps as fractions. The comparison uses observed outcomes for reporting only and never feeds the forecast.
+
 ## Findings
 
 ### Rolling classification on historical releases
